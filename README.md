@@ -17,3 +17,7 @@ Painel de exploração dos seis efeitos CSS do exercício original, com busca, t
 ## Versão original
 
 [Abrir a versão original](./css%20filter/filter.html).
+
+## Transições do painel
+
+Ao combinar busca ou tags, os cartões visíveis que saem do resultado se dissolvem em partículas no Canvas antes da reorganização. As novas entradas usam um recorte poligonal. Com movimento reduzido, a atualização é imediata. O Canvas é decorativo e o contador continua acessível.
