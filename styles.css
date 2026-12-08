@@ -74,3 +74,30 @@ kbd {font:.72rem 'JetBrains Mono',monospace;border:1px solid currentColor;paddin
 .top nav a,.top nav .audio-switch {border:0;border-left:2px solid #09090b;font:700 .7rem 'JetBrains Mono',monospace;text-transform:uppercase;}
 .top nav .audio-switch {background:#e1ff4f;}
 @media(max-width:380px) {.top .nav {grid-template-columns:1fr;}.top nav {justify-content:flex-start;}}
+
+.mix {margin-block:2rem;scroll-margin-top:.6rem;}
+.mix-heading {display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:.4rem 1rem;border-bottom:3px solid #09090b;margin-bottom:1rem;}
+.mix-heading p {max-width:35ch;}
+.mix-grid {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1rem;}
+.plate,.recipe {min-width:0;}
+.compare {position:relative;isolation:isolate;display:grid;overflow:hidden;aspect-ratio:8/5;background:#1d2440;border:2px solid #09090b;}
+.compare img {width:100%;height:100%;object-fit:contain;grid-area:1/1;display:block;}
+#after-image {clip-path:inset(0 0 0 var(--compare,48%));}
+.compare input {position:absolute;z-index:4;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:ew-resize;touch-action:pan-y;}
+.compare:has(input:focus-visible) {outline:3px solid #593be7;outline-offset:3px;}
+.plate-tag {position:absolute;top:.5rem;padding:.2rem .4rem;background:#09090b;color:#f8fafc;font:700 .77rem 'JetBrains Mono',monospace;pointer-events:none;z-index:2;}
+.plate-tag.before {left:.5rem;}
+.plate-tag.after {right:.5rem;}
+.split-mark {position:absolute;inset:0 auto 0 var(--compare,48%);border-left:2px solid white;pointer-events:none;z-index:2;}
+.split-mark::before {content:"↔";position:absolute;top:50%;padding:.25rem .4rem;background:#09090b;color:#fff;transform:translate(-50%,-50%);border:1px solid #fff;}
+.source-controls {display:flex;align-items:end;flex-wrap:wrap;gap:.55rem;margin-top:.65rem;}
+.source-controls input {max-width:min(100%,18rem);}
+.recipe {border:2px solid #09090b;padding:.75rem;}
+.filter-row {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr) 4ch;gap:.3rem;align-items:center;margin:.5rem 0;font-size:.78rem;}
+.filter-row label {display:flex;align-items:center;gap:.35rem;}
+.filter-row input[type=checkbox] {width:1rem;flex:none;accent-color:#09090b;}
+.filter-row input[type=range] {padding:0;accent-color:#6546f5;}
+.filter-row input:disabled {opacity:.45;}
+#filter-code {display:block;width:100%;min-height:4rem;resize:vertical;font:.78rem 'JetBrains Mono',monospace;margin:.35rem 0 .65rem;overflow-wrap:anywhere;}
+.card .sample {object-fit:cover;padding:0;}
+@media(max-width:710px) {.mix-grid {grid-template-columns:minmax(0,1fr);}}
