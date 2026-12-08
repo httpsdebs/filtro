@@ -20,4 +20,8 @@ Painel de exploração dos seis efeitos CSS do exercício original, com busca, t
 
 ## Transições do painel
 
-Ao combinar busca ou tags, os cartões visíveis que saem do resultado se dissolvem em partículas no Canvas antes da reorganização. As novas entradas usam um recorte poligonal. Com movimento reduzido, a atualização é imediata. O Canvas é decorativo e o contador continua acessível.
+Ao combinar busca ou tags, os cartões visíveis que saem do resultado se dissolvem em partículas no Canvas enquanto o grid se reorganiza. As novas entradas usam um recorte poligonal. Com movimento reduzido, a atualização é imediata. O Canvas é decorativo e o contador continua acessível.
+
+## Mesa analítica
+
+A barra de distribuição mostra quantos resultados contêm cada tag e permite alternar as tags. Use **Ctrl/Cmd+K** ou **/** para ir à busca. Ao excluir um resultado, o Canvas compõe uma impressão local do cartão com a imagem e os rótulos e a divide em fragmentos com gravidade, rotação e repulsão pelo ponteiro. Os cartões remanescentes se reorganizam com molas amortecidas. A composição continua local mesmo quando a imagem precisa de fallback. Com movimento reduzido, o filtro e a ordenação são imediatos.

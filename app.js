@@ -1,5 +1,5 @@
 const normalize = text => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const motion = window.studio.motion;
 const search = document.querySelector("#search");
 const order = document.querySelector("#order");
 const tags = [...document.querySelectorAll("[name=tag]")];
@@ -9,140 +9,217 @@ const labels = new Map(cards.map(card => [card, normalize(card.querySelector(".p
 const alphabetical = new Intl.Collator("pt-BR");
 const canvas = document.querySelector("#particles");
 const context = canvas.getContext("2d");
-const duration = 350;
-const exits = new Map();
-const arrivals = new Map();
-let desired = [...cards];
+const chart = document.querySelector("#tag-plot");
+const films = [];
+const springs = new Map();
+const reveals = new Set();
+const plots = new Map();
+const pointer = {x:-1000,y:-1000};
 let frame = 0;
-
+let last = 0;
+for (const tag of tags) {
+  const button = document.createElement("button");
+  button.type = "button";
+  const label = document.createElement("span");
+  const track = document.createElement("span");
+  const fill = document.createElement("span");
+  track.className = "bar-track";
+  track.setAttribute("aria-hidden","true");
+  fill.className = "bar-fill";
+  track.append(fill);
+  button.append(label,track);
+  button.addEventListener("click", () => { tag.checked = !tag.checked; update(); });
+  chart.append(button);
+  plots.set(tag,{button,label,fill});
+}
 function resize() {
   if (!context) return;
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const scale = Math.min(devicePixelRatio || 1,1.5);
+  canvas.width = Math.round(innerWidth * scale);
+  canvas.height = Math.round(innerHeight * scale);
+  context.setTransform(scale,0,0,scale,0,0);
 }
-window.addEventListener("resize", resize, { passive:true });
+window.addEventListener("resize",resize,{passive:true});
 resize();
+window.addEventListener("pointermove", event => { pointer.x=event.clientX;pointer.y=event.clientY; }, {passive:true});
+window.addEventListener("blur", () => { pointer.x=pointer.y=-1000; });
 
-function particlesFor(card, rect) {
-  const tone = getComputedStyle(card).getPropertyValue("--tone").trim();
-  const colors = [tone, tone, "#09090b", "#6546f5", "#f8fafc"];
-  const particles = [];
-  for (let row = 0; row < 8; row++) {
-    for (let column = 0; column < 10; column++) {
-      const x = (column + Math.random()) / 10;
-      const y = (row + Math.random()) / 8;
-      particles.push({
-        x:rect.left + rect.width * x, y:rect.top + rect.height * y,
-        vx:(x - .5) * 135 + Math.random() * 22, vy:(y - .64) * 97 - Math.random() * 65,
-        size:4 + Math.random() * 11, color:colors[(row + column * 3) % colors.length]
-      });
-    }
+function snapshot(card,rect) {
+  const shot = document.createElement("canvas");
+  shot.width = Math.ceil(rect.width);
+  shot.height = Math.ceil(rect.height);
+  const draw = shot.getContext("2d");
+  if (!draw) return shot;
+  const computed = getComputedStyle(card);
+  const tone = computed.backgroundColor;
+  draw.fillStyle = tone;
+  draw.fillRect(0,0,shot.width,shot.height);
+  draw.strokeStyle = "#09090b";
+  draw.lineWidth = 3;
+  draw.strokeRect(0,0,shot.width,shot.height);
+  const sample = card.querySelector(".sample");
+  const sampleBox = sample.getBoundingClientRect();
+  const graphic = Math.max(1,sampleBox.height - 26);
+  if (sample.naturalWidth) {
+    draw.filter = getComputedStyle(sample).filter;
+    const scale = Math.min((shot.width - 16) / sample.naturalWidth, graphic / sample.naturalHeight);
+    const w = sample.naturalWidth * scale;
+    const h = sample.naturalHeight * scale;
+    draw.drawImage(sample,(shot.width - w) / 2,(sampleBox.height - h) / 2,w,h);
+    draw.filter = "none";
   }
-  return particles;
+  draw.beginPath();
+  draw.moveTo(0,sampleBox.height);
+  draw.lineTo(shot.width,sampleBox.height);
+  draw.stroke();
+  draw.fillStyle = "#09090b";
+  draw.font = "800 20px Syne, sans-serif";
+  draw.fillText(card.dataset.title,13,sampleBox.height + 45,Math.max(1,shot.width - 26));
+  draw.font = "11px monospace";
+  draw.fillText(card.dataset.tags,13,sampleBox.height + 24,Math.max(1,shot.width - 26));
+  return shot;
 }
-function tick(now) {
+function explode(card, rect) {
+  if (!context || films.length >= 360 || rect.width < 10 || rect.height < 10) return;
+  const shot = snapshot(card,rect);
+  const columns = 9;
+  const rows = 8;
+  const w = shot.width / columns;
+  const h = shot.height / rows;
+  for (let col = 0; col < columns; col++) for (let row = 0; row < rows; row++) {
+    films.push({
+      shot,sx:col*w,sy:row*h,w,h,x:rect.left+(col+.5)*w,y:rect.top+(row+.5)*h,
+      vx:(col-4)*37+(Math.random()-.5)*85,vy:(row-4)*14-90-Math.random()*85,
+      spin:(Math.random()-.5)*13,angle:0,life:.52 + Math.random()*.18
+    });
+  }
+}
+function schedule() {
+  if (!frame && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick);
+}
+function tick(time) {
   frame = 0;
-  context.clearRect(0, 0, innerWidth, innerHeight);
-  for (const [card, exit] of exits) {
-    const progress = Math.min(1, (now - exit.start) / duration);
-    if (progress === 1) {
-      exits.delete(card);
-      card.hidden = true;
-      card.classList.remove("is-leaving");
-      continue;
-    }
-    context.globalAlpha = 1 - progress;
-    const scrollOffset = exit.scroll - window.scrollY;
-    for (const particle of exit.particles) {
-      context.fillStyle = particle.color;
-      const size = particle.size * (1 - progress * .68);
-      context.fillRect(particle.x + particle.vx * progress, particle.y + scrollOffset + particle.vy * progress + 34 * progress ** 2, size, size);
-    }
+  const dt = last ? Math.min(.026,(time - last) / 1000) : 1 / 60;
+  last = time;
+  context?.clearRect(0,0,innerWidth,innerHeight);
+  for (let i = films.length - 1; i >= 0; i--) {
+    const f = films[i];
+    f.life -= dt;
+    if (f.life <= 0) { films.splice(i,1); continue; }
+    const dx = f.x - pointer.x;
+    const dy = f.y - pointer.y;
+    const d = Math.hypot(dx,dy) || 1;
+    const repulsion = Math.max(0,1 - d / 100) * 830;
+    f.vx += dx / d * repulsion * dt;
+    f.vy += (dy / d * repulsion + 510) * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.angle += f.spin * dt;
+    context.save();
+    context.translate(f.x,f.y);
+    context.rotate(f.angle);
+    context.globalAlpha = Math.min(1,f.life * 3.6);
+    context.drawImage(f.shot,f.sx,f.sy,f.w,f.h,-f.w/2,-f.h/2,f.w,f.h);
+    context.restore();
   }
-  context.globalAlpha = 1;
-  if (exits.size) frame = requestAnimationFrame(tick);
-  else layout(true);
+  for (const [card,spring] of springs) {
+    for (const axis of ["x","y"]) {
+      const v = axis === "x" ? "vx" : "vy";
+      spring[v] += (-182 * spring[axis] - 20 * spring[v]) * dt;
+      spring[axis] += spring[v] * dt;
+    }
+    if (Math.abs(spring.x)+Math.abs(spring.y)+Math.abs(spring.vx)+Math.abs(spring.vy) < 1) {
+      card.style.transform = "";
+      springs.delete(card);
+    } else card.style.transform = `translate3d(${spring.x}px,${spring.y}px,0)`;
+  }
+  if (films.length || springs.size) schedule(); else last = 0;
 }
-function layout(animate) {
-  const visible = new Set(desired);
-  const ordered = [...desired, ...cards.filter(card => !visible.has(card))];
-  if (!ordered.every((card, index) => grid.children[index] === card)) grid.append(...ordered);
-  for (const card of cards) {
-    const entering = card.hidden && visible.has(card);
-    card.hidden = !visible.has(card);
-    if (!entering || !animate || motion.matches) continue;
-    const arrival = card.animate([
-      { clipPath:"polygon(0 0, 100% 0, 72% 0, 0 24%)" },
-      { clipPath:"polygon(0 0, 100% 0, 100% 100%, 0 100%)" }
-    ], { duration:430, easing:"cubic-bezier(.22,1,.36,1)" });
-    arrivals.set(card, arrival);
-    arrival.onfinish = () => arrivals.delete(card);
-    arrival.oncancel = () => arrivals.delete(card);
-  }
+function settle() {
+  if (frame) cancelAnimationFrame(frame);
+  frame = last = 0;
+  films.length = 0;
+  for (const card of springs.keys()) card.style.transform = "";
+  springs.clear();
+  reveals.forEach(animation => animation.cancel());
+  reveals.clear();
+  context?.clearRect(0,0,innerWidth,innerHeight);
 }
 function update(animate = true) {
-  const selected = tags.filter(tag => tag.checked).map(tag => tag.value);
+  const enabled = animate && !motion.matches && !document.hidden;
   const query = normalize(search.value);
-  desired = cards.filter(card => labels.get(card).includes(query)
-    && selected.every(tag => card.dataset.tags.split(",").includes(tag)));
+  const active = tags.filter(tag => tag.checked).map(tag => tag.value);
+  const selected = cards.filter(card => labels.get(card).includes(query) && active.every(tag => card.dataset.tags.split(",").includes(tag)));
   if (order.value !== "original") {
-    const direction = order.value === "asc" ? 1 : -1;
-    desired.sort((a, b) => direction * alphabetical.compare(a.dataset.title, b.dataset.title));
+    const dir = order.value === "asc" ? 1 : -1;
+    selected.sort((a,b)=>dir * alphabetical.compare(a.dataset.title,b.dataset.title));
   }
-  document.querySelector("#count").textContent = desired.length
-    ? desired.length + (desired.length === 1 ? " efeito encontrado" : " efeitos encontrados")
-    : "Nenhum efeito encontrado.";
-  if (!animate || motion.matches || !context) {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-    exits.clear();
-    context?.clearRect(0, 0, innerWidth, innerHeight);
-    for (const card of cards) card.classList.remove("is-leaving");
-    for (const animation of arrivals.values()) animation.cancel();
-    layout(false);
-    return;
-  }
-  const visible = new Set(desired);
+  const visible = new Set(selected);
+  const before = new Map();
+  if (enabled) for (const card of cards) if (!card.hidden) before.set(card,card.getBoundingClientRect());
   for (const card of cards) {
-    if (visible.has(card)) {
-      if (exits.delete(card)) card.classList.remove("is-leaving");
-      continue;
-    }
-    if (card.hidden || exits.has(card)) continue;
-    arrivals.get(card)?.cancel();
-    const rect = card.getBoundingClientRect();
-    if (rect.bottom <= 0 || rect.top >= innerHeight) {
-      card.hidden = true;
-      continue;
-    }
-    exits.set(card, { start:performance.now(), scroll:window.scrollY, particles:particlesFor(card, rect) });
-    card.classList.add("is-leaving");
+    const pos = before.get(card);
+    if (!visible.has(card) && pos?.bottom > 0 && pos.top < innerHeight) explode(card,pos);
+    card.style.transform = "";
   }
-  if (exits.size) {
-    if (!frame) frame = requestAnimationFrame(tick);
-  } else {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-    context.clearRect(0, 0, innerWidth, innerHeight);
-    layout(true);
+  springs.clear();
+  const ordered = [...selected,...cards.filter(card=>!visible.has(card))];
+  if (!ordered.every((card,i)=>grid.children[i] === card)) grid.append(...ordered);
+  const entering = cards.filter(card=>card.hidden && visible.has(card));
+  for (const card of cards) card.hidden = !visible.has(card);
+  if (enabled) {
+    const moves = selected.filter(card=>before.has(card)).map(card=>[card,before.get(card),card.getBoundingClientRect()]);
+    for (const [card,from,to] of moves) {
+      const x=from.left-to.left;
+      const y=from.top-to.top;
+      if (Math.abs(x)+Math.abs(y)<1) continue;
+      springs.set(card,{x,y,vx:0,vy:0});
+      card.style.transform=`translate3d(${x}px,${y}px,0)`;
+    }
+    for (const card of entering) {
+      const reveal = card.animate([
+        {clipPath:"polygon(0 0,100% 0,63% 0,0 30%)"},
+        {clipPath:"polygon(0 0,100% 0,100% 100%,0 100%)"}
+      ],{duration:450,easing:"cubic-bezier(.22,1,.36,1)"});
+      reveals.add(reveal);
+      reveal.onfinish = reveal.oncancel = () => reveals.delete(reveal);
+    }
+    schedule();
+  }
+  document.querySelector("#count").textContent = selected.length === 0 ? "Nenhum efeito encontrado." : selected.length + (selected.length === 1 ? " efeito encontrado" : " efeitos encontrados");
+  for (const [tag,plot] of plots) {
+    const count = selected.filter(card=>card.dataset.tags.split(",").includes(tag.value)).length;
+    plot.label.textContent = tag.value + " · " + count;
+    plot.button.setAttribute("aria-pressed",String(tag.checked));
+    plot.fill.style.setProperty("--fraction",(selected.length ? count/selected.length*100 : 0)+"%");
   }
 }
-search.addEventListener("input", () => update());
-order.addEventListener("change", () => update());
-tags.forEach(tag => tag.addEventListener("change", () => update()));
-motion.addEventListener("change", () => update(false));
-document.querySelector("#clear").addEventListener("click", () => {
-  search.value = "";
-  order.value = "original";
-  tags.forEach(tag => { tag.checked = false; });
+function quickFind() { search.focus(); search.select(); }
+document.querySelector("#quick-find").addEventListener("click",quickFind);
+document.addEventListener("keydown",event => {
+  const k = event.key.toLowerCase();
+  const modifier = event.ctrlKey || event.metaKey;
+  const editing = event.target.closest("input,select,textarea,[contenteditable]");
+  if ((modifier && k === "k") || (!editing && !modifier && !event.altKey && k === "/")) {
+    event.preventDefault();
+    quickFind();
+  }
+});
+search.addEventListener("input",()=>update());
+order.addEventListener("change",()=>update());
+tags.forEach(tag=>tag.addEventListener("change",()=>update()));
+motion.addEventListener("change",settle);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) settle(); });
+document.querySelector("#clear").addEventListener("click",()=>{
+  search.value="";
+  order.value="original";
+  tags.forEach(tag=>{tag.checked=false;});
   update();
 });
-grid.addEventListener("click", event => {
-  const button = event.target.closest("button");
+grid.addEventListener("click",event=>{
+  const button=event.target.closest("button");
   if (!button) return;
-  const original = button.closest(".card").classList.toggle("original");
-  button.setAttribute("aria-pressed", String(original));
+  const original=button.closest(".card").classList.toggle("original");
+  button.setAttribute("aria-pressed",String(original));
 });
 update(false);
