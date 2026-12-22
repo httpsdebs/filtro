@@ -1,16 +1,27 @@
+![Filtros CSS — Edição e comparação de imagens](./assets/cover.svg)
+
 # Filtros CSS
 
-Estúdio de filtros CSS com cortina Antes/Depois.
+**[Demonstração ao vivo (GitHub Pages)](https://httpsdebs.github.io/filtro/)**
+
+## O que é
+
+Estúdio de filtros com prévia do código CSS.<br>
+Arraste a divisória para comparar o efeito com a imagem original.
+
+## Tecnologias
+
+CSS, JavaScript, Canvas.
+
+## Execução local
+
+Na raiz do repositório, execute `python3 -m http.server 8000` e abra [localhost:8000](http://localhost:8000/).
 
 ## O que faz
 
 - Combina filtros e atualiza o CSS exibido.
 - Compara as versões com mouse, toque ou teclado.
 - Usa ilustração local ou imagem aberta no navegador.
-
-**Tecnologias** · CSS, JavaScript e Canvas
-
-**Como abrir ou rodar** · Abra a página do [GitHub Pages](https://httpsdebs.github.io/filtro/).
 
 **Fontes e créditos** · Ilustração vetorial local. Imagens abertas pelo visitante permanecem no navegador.
 
