@@ -9,6 +9,10 @@
 Estúdio de filtros com prévia do código CSS.<br>
 Arraste a divisória para comparar o efeito com a imagem original.
 
+## Interação
+
+Marque ou desmarque filtros para fragmentar a área Depois e recompô-la com a nova aparência. Desintegrar repete o efeito sem mudar a combinação.
+
 ## Tecnologias
 
 CSS, JavaScript, Canvas.
