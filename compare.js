@@ -18,6 +18,59 @@
   const sourceStatus=document.querySelector("#image-status");
   const upload=document.querySelector("#upload");
   const original=before.getAttribute("src");
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  const debris=document.createElement("canvas");
+  debris.setAttribute("aria-hidden","true");
+  plate.insertBefore(debris,after.nextSibling);
+  const brush=debris.getContext("2d");
+  let raf=0;
+  function finish(){
+    cancelAnimationFrame(raf);
+    raf=0;
+    plate.classList.remove("scattering");
+  }
+  function scatter(previous){
+    finish();
+    if(reduced.matches || !brush || !after.naturalWidth || !after.complete) return;
+    // Rasterize once. The two halves share the comparator's object-fit geometry.
+    const w=debris.width=Math.min(960,plate.clientWidth);
+    const h=debris.height=Math.round(w*plate.clientHeight/plate.clientWidth);
+    if(!w || !h) return;
+    const source=document.createElement("canvas");
+    source.width=w;
+    source.height=h;
+    const scale=Math.min(w/after.naturalWidth,h/after.naturalHeight);
+    const iw=after.naturalWidth*scale, ih=after.naturalHeight*scale;
+    source.getContext("2d").drawImage(after,(w-iw)/2,(h-ih)/2,iw,ih);
+    const step=Math.ceil(Math.sqrt(w*h/1150));
+    const tiles=[];
+    for(let y=0;y<h;y+=step){
+      for(let x=0;x<w;x+=step){
+        tiles.push({x,y,vx:(Math.random()-.5)*w*.62,vy:-(.12+Math.random()*.53)*h});
+      }
+    }
+    plate.classList.add("scattering");
+    debris.style.filter=previous;
+    const start=performance.now();
+    function draw(now){
+      const t=Math.max(0,(now-start)/820);
+      if(t>=1) return finish();
+      const travel=Math.sin(Math.PI*t);
+      const size=step*(1-.64*travel)+.4;
+      if(t>=.5 && debris.style.filter!==after.style.filter) debris.style.filter=after.style.filter;
+      brush.clearRect(0,0,w,h);
+      for(const p of tiles){
+        brush.drawImage(source,p.x,p.y,step,step,p.x+p.vx*travel,
+          p.y+p.vy*travel+h*.32*travel*travel,size,size);
+      }
+      raf=requestAnimationFrame(draw);
+    }
+    draw(start);
+  }
+  reduced.addEventListener("change",finish);
+  window.addEventListener("resize",finish);
+  document.addEventListener("visibilitychange",finish);
+  document.querySelector("#scatter").addEventListener("click",()=>scatter(after.style.filter));
   let objectUrl;
   let request=0;
   const controls=effects.map(e=>{
@@ -40,7 +93,8 @@
     section.append(row);
     return {...e,toggle,amount,value};
   });
-  function render(){
+  function render(event){
+    const previous=after.style.filter;
     const stack=[];
     for(const e of controls){
       const amount=Number(e.amount.value);
@@ -50,6 +104,8 @@
     }
     const result=stack.join(" ")||"none";
     after.style.filter=result;
+    if(event?.type==="change") scatter(previous);
+    else finish();
     code.value="filter: "+result+";";
     status.textContent="";
   }
@@ -70,6 +126,7 @@
     }
   });
   function show(url,alt){
+    finish();
     before.src=after.src=url;
     before.alt=alt;
     if(objectUrl&&objectUrl!==url)URL.revokeObjectURL(objectUrl);
